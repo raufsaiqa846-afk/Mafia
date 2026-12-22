@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1446">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta property="og:title" content="MAFIA: Raat Ka Sheher">
+<meta property="og:description" content="Play Mafia with friends on your phone">
+<title>MAFIA: Raat Ka Sheher</title>
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:500 16px Nunito,system-ui,sans-serif;background:#0b1446;color:#1b1630;min-height:100vh;transition:background 1s}
+body.day{background:#ffd93b}
+h1{font:400 40px 'Rozha One',serif;text-align:center;color:#ffe9a8;line-height:1.15;margin:8px 0 12px}
+body.day h1{color:#5a1a2e}
+h2{font:400 24px 'Rozha One',serif;margin-bottom:8px}
+main{position:relative;z-index:2;max-width:480px;margin:auto;padding:16px 14px calc(120px + env(safe-area-inset-bottom))}
+.card{background:#fffaf0;border-radius:18px;padding:16px;margin-bottom:12px;border:3px solid #1b1630}
+input,button{font:800 17px Nunito,system-ui,sans-serif;border-radius:12px;min-height:54px;width:100%;border:3px solid #1b1630;padding:10px 14px}
+input{background:#fff;color:#1b1630;margin-bottom:10px}
+button{background:#d7263d;color:#fff;margin-top:6px;cursor:pointer}
+button.alt{background:#fff;color:#1b1630}
+button.sel{background:#1b1630;color:#ffd93b}
+button:disabled{opacity:.5}
+.hide{display:none!important}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ddd}
+.row button{width:auto;min-height:40px;margin:0}
+.big{font:400 48px 'Rozha One',serif;text-align:center;letter-spacing:4px}
+#chatlog{height:240px;overflow-y:auto;margin-bottom:8px}
+#chatlog p{padding:5px 0;overflow-wrap:anywhere}
+.send{display:flex;gap:6px}.send input{margin:0}.send button{width:90px;margin:0}
+.dead{text-decoration:line-through;opacity:.5}
+#scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.night,.dayx{position:absolute;inset:0}.dayx,.day .night{display:none}.day .dayx{display:block}
+.star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;animation:tw 2s infinite alternate}
+@keyframes tw{to{opacity:.1;transform:scale(.5)}}
+.moon{position:absolute;top:24px;right:24px;width:64px;height:64px;border-radius:50%;box-shadow:-16px 8px 0 0 #ffe9a8;transform:rotate(-20deg);animation:bob 4s ease-in-out infinite alternate}
+@keyframes bob{to{translate:0 22px}}
+.cloud{position:absolute;left:0;width:110px;height:32px;border-radius:30px;background:#fff;opacity:.85;animation:drift 30s linear infinite}
+.cloud:after{content:"";position:absolute;width:52px;height:52px;border-radius:50%;background:inherit;left:25px;top:-24px}
+.night .cloud{background:#5663a8;opacity:.5}
+@keyframes drift{from{transform:translateX(-140px)}to{transform:translateX(105vw)}}
+.sun{position:absolute;top:30px;right:30px;width:80px;height:80px;border-radius:50%;background:repeating-conic-gradient(#ff8a00 0 15deg,transparent 15deg 30deg);animation:spin 12s linear infinite}
+.sun:after{content:"";position:absolute;inset:14px;border-radius:50%;background:#ffb000;border:3px solid #fff3b0}
+@keyframes spin{to{rotate:360deg}}
+.trees{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;align-items:flex-end;background:linear-gradient(transparent 80%,#3c8d40 80%);height:100px}
+.tree{width:0;height:0;border:24px solid transparent;border-top:0;border-bottom:70px solid #1f6b35;margin-bottom:16px;animation:sway 3s ease-in-out infinite alternate;transform-origin:bottom}
+.tree:nth-child(even){border-bottom-width:52px}
+@keyframes sway{from{rotate:-2deg}to{rotate:2deg}}
+@media(prefers-reduced-motion:reduce){#scene *{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="scene"><div class="night"><div class="moon"></div><div class="cloud" style="top:110px"></div><div class="cloud" style="top:45%;animation-duration:45s;animation-delay:-20s"></div></div>
+<div class="dayx"><div class="sun"></div><div class="cloud" style="top:80px"></div><div class="cloud" style="top:40%;animation-duration:42s;animation-delay:-18s"></div><div class="trees" id="trees"></div></div></div>
+
+<main>
+<h1>MAFIA<br>Raat Ka Sheher</h1>
+
+<div id="home" class="card">
+  <input id="name" maxlength="14" placeholder="Your name">
+  <button onclick="createRoom()">Create room</button>
+  <input id="code" inputmode="numeric" maxlength="6" placeholder="6-digit room code" style="margin-top:14px">
+  <button class="alt" onclick="joinRoom()">Join room</button>
+</div>
+
+<div id="game" class="hide">
+  <div id="status" class="card"></div>
+  <div id="rolebox" class="card hide"><button class="alt" onclick="showRole=!showRole;render()" id="rolebtn"></button><div id="role"></div></div>
+  <div id="action" class="card"></div>
+  <div id="chat" class="card hide"><h2>Debate</h2><div id="chatlog"></div>
+    <div class="send" id="send"><input id="msg" maxlength="200" placeholder="Who is Mafia?"><button onclick="sendMsg()">Send</button></div></div>
+  <button class="alt" onclick="leave()">Leave game</button>
+</div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* ========== PASTE YOUR FIREBASE CONFIG HERE ========== */
+const firebaseConfig = {
+  apiKey: "AIzaSyB0PkqgPjaA3m8YI8DiCtHfFgBMriQyyss",
+  authDomain: "mafia-game-946bf.firebaseapp.com",
+  databaseURL: "https://mafia-game-946bf-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "mafia-game-946bf",
+  storageBucket: "mafia-game-946bf.firebasestorage.app",
+  messagingSenderId: "956415285667",
+  appId: "1:956415285667:web:3621a50914e3ef14dc6216"
+};
+/* ===================================================== */
+
+const NIGHT=30, DAY=120, VOTE=60, MIN=6, MAX=15;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db, uid, code, room, mine, offset=0, busy=false, showRole=false, refs=[], lastHTML={};
+
+// Stars, trees, PWA manifest
+for(let i=0;i<60;i++){const s=document.createElement('i');s.className='star';s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:-${Math.random()*4}s`;document.querySelector('.night').appendChild(s)}
+$('trees').innerHTML='<div class="tree"></div>'.repeat(7);
+const icon="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="85" font-size="85">🌙</text></svg>');
+const base=location.href.split('?')[0];
+[['icon',icon],['manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify({name:'MAFIA: Raat Ka Sheher',short_name:'Mafia',start_url:base,display:'standalone',background_color:'#0b1446',theme_color:'#0b1446',icons:[{src:icon,sizes:'any',type:'image/svg+xml'}]}))]].forEach(([rel,href])=>{const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)});
+
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+$('name').value=store.get('mname')||'';
+$('code').value=new URLSearchParams(location.search).get('room')||'';
+
+const ready=(async()=>{
+  if(firebaseConfig.apiKey==="PASTE_HERE") throw Error('Paste your Firebase config into index.html first.');
+  firebase.initializeApp(firebaseConfig);
+  db=firebase.database();
+  uid=(await firebase.auth().signInAnonymously()).user.uid;
+  db.ref('.info/serverTimeOffset').on('value',s=>offset=s.val()||0);
+  const old=store.get('mcode'), link=$('code').value;
+  if(old&&(!link||link===old)){
+    const r=(await db.ref('rooms/'+old).get()).val();
+    if(r&&r.players&&r.players[uid]) enter(old);
+  }
+})();
+ready.catch(e=>alert(e.message));
+
+const now=()=>Date.now()+offset;
+function myName(){const n=$('name').value.trim();if(!n)alert('Type your name first.');else store.set('mname',n);return n}
+
+async function createRoom(){
+  const n=myName();if(!n)return;
+  try{
+    await ready;
+    let c,s;
+    do{c=String(Math.floor(100000+Math.random()*900000));s=await db.ref('rooms/'+c).get()}while(s.exists());
+    await db.ref('rooms/'+c).set({host:uid,phase:'lobby',killOn:true,players:{[uid]:{name:n,alive:true}}});
+    enter(c);
+  }catch(e){alert(e.message)}
+}
+async function joinRoom(){
+  const n=myName(),c=$('code').value.trim();if(!n)return;
+  if(!/^\d{6}$/.test(c))return alert('Enter the 6-digit code.');
+  try{
+    await ready;
+    const r=(await db.ref('rooms/'+c).get()).val();
+    if(!r)return alert('No room with that code.');
+    if(!(r.players||{})[uid]){
+      if(r.phase!=='lobby')return alert('That game has already started.');
+      if(Object.keys(r.players||{}).length>=MAX)return alert('Room is full (15 players).');
+      await db.ref(`rooms/${c}/players/${uid}`).set({name:n,alive:true});
+    }
+    enter(c);
+  }catch(e){alert(e.message)}
+}
+
+function listen(path,fn){const r=db.ref(path);r.on('value',s=>fn(s.val()),e=>console.warn(path,e.message));refs.push(r)}
+function enter(c){
+  code=c;store.set('mcode',c);
+  $('home').classList.add('hide');$('game').classList.remove('hide');
+  listen('rooms/'+c,v=>{
+    if(!v||!(v.players||{})[uid]) return reset();
+    room=v;render();
+  });
+  listen(`secret/${c}/${uid}`,v=>{mine=v;render()});
+  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
+}
+function reset(){refs.forEach(r=>r.off());refs=[];room=mine=null;store.set('mcode','');$('game').classList.add('hide');$('home').classList.remove('hide');document.body.classList.remove('day')}
+async function leave(){
+  if(!confirm(room.host===uid&&room.phase!=='lobby'?'You are the host. The game will stop for everyone. Leave?':'Leave this game?'))return;
+  const c=code,lobby=room.phase==='lobby',host=room.host===uid;
+  reset();
+  if(lobby) await db.ref(host?'rooms/'+c:`rooms/${c}/players/${uid}`).remove();
+}
+
+/* ---------- Host runs the game ---------- */
+const alive=()=>Object.keys(room.players).filter(id=>room.players[id].alive);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function top(votes,allowTie){
+  const t={};Object.values(votes).forEach(id=>t[id]=(t[id]||0)+1);
+  const max=Math.max(0,...Object.values(t)),best=Object.keys(t).filter(id=>t[id]===max);
+  return best.length===1||(allowTie&&best.length)?shuffle(best)[0]:null;
+}
+async function startGame(){
+  const ids=shuffle(Object.keys(room.players)),n=ids.length;
+  if(n<MIN)return;
+  const maf=ids.slice(0,Math.max(2,Math.floor(n/3)));
+  const up={},secret={};
+  ids.forEach(id=>{
+    const m=maf.includes(id);
+    secret[id]={role:m?'MAFIA':'CIVILIAN',mates:m?maf.filter(x=>x!==id).map(x=>room.players[x].name):[]};
+    up[`rooms/${code}/players/${id}/alive`]=true;
+  });
+  const r=`rooms/${code}/`;
+  Object.assign(up,{[`secret/${code}`]:secret,[`night/${code}`]:null,[r+'votes']:null,[r+'chat']:null,[r+'reveal']:null,[r+'winner']:null,[r+'msg']:'Night falls over the city.',[r+'round']:1,[r+'phase']:'night',[r+'endsAt']:now()+NIGHT*1000});
+  await db.ref().update(up).catch(e=>alert(e.message));
+}
+async function advance(){
+  const r=`rooms/${code}/`,up={};
+  const go=(phase,sec)=>{up[r+'phase']=phase;up[r+'endsAt']=now()+sec*1000};
+  const secret=(await db.ref('secret/'+code).get()).val();
+  let out=null,next;
+  if(room.phase==='day'){go('vote',VOTE);up[r+'votes']=null;return db.ref().update(up)}
+  if(room.phase==='night'){
+    if(room.killOn){
+      const v=(await db.ref('night/'+code).get()).val()||{};
+      out=top(Object.fromEntries(Object.entries(v).filter(([m,t])=>room.players[m]?.alive&&room.players[t]?.alive)),true);
+    }
+    up[r+'msg']=out?`${room.players[out].name} was killed in the night.`:'Nobody died last night.';
+    next=['day',DAY];
+  }else{
+    out=top(room.votes||{},false);
+    up[r+'msg']=out?`${room.players[out].name} was voted out. They were ${secret[out].role}.`:'The vote was tied or empty. Nobody leaves.';
+    next=['night',NIGHT];up[r+'round']=room.round+1;
+  }
+  if(out)up[r+`players/${out}/alive`]=false;
+  const left=alive().filter(id=>id!==out),m=left.filter(id=>secret[id].role==='MAFIA').length;
+  const win=m===0?'CIVILIANS':m>=left.length-m?'MAFIA':null;
+  if(win){
+    up[r+'winner']=win;up[r+'phase']='over';
+    up[r+'reveal']=Object.fromEntries(Object.keys(secret).map(id=>[id,secret[id].role]));
+  }else go(...next);
+  up[r+'votes']=null;up[`night/${code}`]=null;
+  return db.ref().update(up);
+}
+setInterval(async()=>{
+  if(!room||!['night','day','vote'].includes(room.phase))return;
+  const t=$('timer');if(t)t.textContent=Math.max(0,Math.ceil((room.endsAt-now())/1000));
+  const allVoted=room.phase==='vote'&&alive().every(id=>(room.votes||{})[id]);
+  if(room.host===uid&&!busy&&(now()>=room.endsAt||allVoted)){
+    busy=true;
+    try{await advance()}catch(e){console.warn(e)}
+    busy=false;
+  }
+},500);
+
+/* ---------- Actions ---------- */
+const act=p=>p.catch(e=>alert(e.message));
+function pick(id){
+  if(room.phase==='vote')act(db.ref(`rooms/${code}/votes/${uid}`).set(id));
+  else{act(db.ref(`night/${code}/${uid}`).set(id));$('action').querySelectorAll('[data-id]').forEach(b=>b.classList.toggle('sel',b.dataset.id===id))}
+}
+function kick(id){act(db.ref(`rooms/${code}/players/${id}`).remove())}
+function setKill(v){act(db.ref(`rooms/${code}/killOn`).set(v))}
+function sendMsg(){
+  const t=$('msg').value.trim();if(!t)return;
+  $('msg').value='';
+  act(db.ref(`rooms/${code}/chat`).push({u:uid,n:room.players[uid].name,t}));
+}
+$('msg').addEventListener('keydown',e=>{if(e.key==='Enter')sendMsg()});
+function share(){
+  const url=base+'?room='+code,text=`Join my Mafia game! Room code: ${code}\n${url}`;
+  location.href='https://wa.me/?text='+encodeURIComponent(text);
+}
+
+/* ---------- Screen ---------- */
+// Only redraw when changed, so taps are not lost
+function put(id,h){if(lastHTML[id]!==h){$(id).innerHTML=h;lastHTML[id]=h;return true}}
+function render(){
+  if(!room)return;
+  const P=room.players,ph=room.phase,host=room.host===uid,me=P[uid],ids=Object.keys(P);
+  document.body.classList.toggle('day',ph==='day'||ph==='vote'||(ph==='over'&&room.winner==='CIVILIANS'));
+  const title={lobby:'Waiting room',night:`Night ${room.round}`,day:`Day ${room.round}`,vote:'Voting time',over:room.winner+' WIN!'}[ph];
+  if(put('status',`<h2>${title}</h2>`+(ph==='lobby'?`<div class="big">${code}</div><button onclick="share()">Share on WhatsApp</button>`:`<p>${esc(room.msg)}</p>`+(ph!=='over'?'<div class="big" id="timer"></div>':''))+(me.alive?'':'<p><b>You are out. Watch quietly!</b></p>')))
+    if($('timer'))$('timer').textContent=Math.max(0,Math.ceil((room.endsAt-now())/1000));
+
+  $('rolebox').classList.toggle('hide',ph==='lobby'||ph==='over'||!mine);
+  $('rolebtn').textContent=showRole?'Hide my role':'Show my role';
+  put('role',showRole&&mine?`<div class="big">${mine.role}</div>`+(mine.role==='MAFIA'?`<p>Fellow Mafia: <b>${(mine.mates||[]).map(esc).join(', ')}</b></p>`:''):'');
+
+  const name=id=>esc(P[id].name)+(id===uid?' (you)':'');
+  let h='';
+  if(ph==='lobby'){
+    h=`<h2>Players ${ids.length}/${MAX}</h2>`+ids.map(id=>`<div class="row"><span>${name(id)}${id===room.host?' 👑':''}</span>${host&&id!==uid?`<button class="alt" onclick="kick('${id}')">Remove</button>`:''}</div>`).join('');
+    h+=host?`<label class="row"><span>Mafia can kill at night</span><input type="checkbox" style="width:28px;min-height:28px;margin:0" ${room.killOn?'checked':''} onchange="setKill(this.checked)"></label><button onclick="startGame()" ${ids.length<MIN?'disabled':''}>${ids.length<MIN?`Need ${MIN-ids.length} more players`:'Start game'}</button>`:'<p>Waiting for the host to start.</p>';
+  }else if(ph==='night'){
+    if(me.alive&&mine?.role==='MAFIA'&&room.killOn){
+      // Neutral title so neighbours can't spot the Mafia at a glance
+      h='<h2>Choose quietly</h2>'+alive().filter(id=>id!==uid&&!(mine.mates||[]).includes(P[id].name)).map(id=>`<button class="alt" data-id="${id}" onclick="pick('${id}')">${name(id)}</button>`).join('');
+    }else h='<h2>The city is sleeping 😴</h2><p>Wait for sunrise.</p>';
+  }else if(ph==='day'){
+    h='<h2>Still in the game</h2><p>'+ids.map(id=>`<span class="${P[id].alive?'':'dead'}">${name(id)}</span>`).join(', ')+'</p>';
+  }else if(ph==='vote'){
+    const v=room.votes||{};
+    h='<h2>Who should leave?</h2>'+alive().map(id=>{
+      const by=Object.keys(v).filter(x=>v[x]===id).map(x=>esc(P[x].name));
+      return `<button class="${v[uid]===id?'sel':'alt'}" ${me.alive&&id!==uid?`onclick="pick('${id}')"`:'disabled'}>${name(id)}: ${by.length} vote${by.length===1?'':'s'}${by.length?`<br><small>${by.join(', ')}</small>`:''}</button>`}).join('');
+  }else{
+    h='<h2>All roles</h2>'+ids.map(id=>`<div class="row"><span>${name(id)}</span><b>${room.reveal?.[id]||''}</b></div>`).join('')+(host?'<button onclick="startGame()">Play again</button>':'<p>Host can start a new game.</p>');
+  }
+  put('action',h);
+
+  $('chat').classList.toggle('hide',!(ph==='day'||ph==='vote'));
+  $('send').classList.toggle('hide',ph!=='day'||!me.alive);
+  if(put('chatlog',Object.values(room.chat||{}).map(m=>`<p><b>${esc(m.n)}:</b> ${esc(m.t)}</p>`).join('')))$('chatlog').scrollTop=1e6;
+}
+</script>
+</body>
+</html>
