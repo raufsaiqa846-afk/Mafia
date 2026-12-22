@@ -187,7 +187,7 @@ async function leave(){
 /* ---------- Host runs the game ---------- */
 const alive=()=>Object.keys(room.players).filter(id=>room.players[id].alive);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function top(votes,allowTie){
+function mostVoted(votes,allowTie){
   const t={};Object.values(votes).forEach(id=>t[id]=(t[id]||0)+1);
   const max=Math.max(0,...Object.values(t)),best=Object.keys(t).filter(id=>t[id]===max);
   return best.length===1||(allowTie&&best.length)?shuffle(best)[0]:null;
@@ -215,12 +215,12 @@ async function advance(){
   if(room.phase==='night'){
     if(room.killOn){
       const v=(await db.ref('night/'+code).get()).val()||{};
-      out=top(Object.fromEntries(Object.entries(v).filter(([m,t])=>room.players[m]?.alive&&room.players[t]?.alive)),true);
+      out=mostVoted(Object.fromEntries(Object.entries(v).filter(([m,t])=>room.players[m]?.alive&&room.players[t]?.alive)),true);
     }
     up[r+'msg']=out?`${room.players[out].name} was killed in the night.`:'Nobody died last night.';
     next=['day',DAY];
   }else{
-    out=top(room.votes||{},false);
+    out=mostVoted(room.votes||{},false);
     up[r+'msg']=out?`${room.players[out].name} was voted out. They were ${secret[out].role}.`:'The vote was tied or empty. Nobody leaves.';
     next=['night',NIGHT];up[r+'round']=room.round+1;
   }
