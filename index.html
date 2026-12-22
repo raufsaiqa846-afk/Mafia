@@ -59,6 +59,7 @@ button:disabled{opacity:.5}
 <main>
 <h1>MAFIA<br>Raat Ka Sheher</h1>
 
+<div id="note" class="card hide"></div>
 <div id="home" class="card">
   <input id="name" maxlength="14" placeholder="Your name">
   <button onclick="createRoom()">Create room</button>
@@ -97,6 +98,13 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let db, uid, code, room, mine, offset=0, busy=false, showRole=false, refs=[], lastHTML={};
 
+// Show messages and errors on the screen
+let stuck;
+function say(t){$('note').textContent=t;$('note').classList.toggle('hide',!t)}
+function step(t){clearTimeout(stuck);say(t);if(t)stuck=setTimeout(()=>say('STUCK: '+t+' (check internet, then send a screenshot)'),20000)}
+window.alert=t=>{clearTimeout(stuck);say(t)};
+window.onerror=m=>{alert('Error: '+m)};
+
 // Stars, trees, PWA manifest
 for(let i=0;i<60;i++){const s=document.createElement('i');s.className='star';s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:-${Math.random()*4}s`;document.querySelector('.night').appendChild(s)}
 $('trees').innerHTML='<div class="tree"></div>'.repeat(7);
@@ -110,9 +118,11 @@ $('code').value=new URLSearchParams(location.search).get('room')||'';
 
 const ready=(async()=>{
   if(firebaseConfig.apiKey==="PASTE_HERE") throw Error('Paste your Firebase config into index.html first.');
+  step('1. Signing in...');
   firebase.initializeApp(firebaseConfig);
   db=firebase.database();
   uid=(await firebase.auth().signInAnonymously()).user.uid;
+  step('');
   db.ref('.info/serverTimeOffset').on('value',s=>offset=s.val()||0);
   const old=store.get('mcode'), link=$('code').value;
   if(old&&(!link||link===old)){
@@ -128,10 +138,14 @@ function myName(){const n=$('name').value.trim();if(!n)alert('Type your name fir
 async function createRoom(){
   const n=myName();if(!n)return;
   try{
+    step('1. Signing in...');
     await ready;
+    step('2. Connecting to database...');
     let c,s;
     do{c=String(Math.floor(100000+Math.random()*900000));s=await db.ref('rooms/'+c).get()}while(s.exists());
+    step('3. Creating room...');
     await db.ref('rooms/'+c).set({host:uid,phase:'lobby',killOn:true,players:{[uid]:{name:n,alive:true}}});
+    step('');
     enter(c);
   }catch(e){alert(e.message)}
 }
